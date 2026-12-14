@@ -6,7 +6,11 @@ import {
   QueryClient,
   QueryClientProvider,
 } from '@tanstack/react-query'
-import { RouterProvider, createRouter } from '@tanstack/react-router'
+import {
+  RouterProvider,
+  createHashHistory,
+  createRouter,
+} from '@tanstack/react-router'
 import { toast } from 'sonner'
 import { useAuthStore } from '@/stores/auth-store'
 import { handleServerError } from '@/lib/handle-server-error'
@@ -72,9 +76,14 @@ const queryClient = new QueryClient({
   }),
 })
 
+// Use hash history in production builds so static hosting (GitHub Pages / subpaths)
+// never returns 404 when refreshing nested routes like /tasks or /settings.
+const history = import.meta.env.PROD ? createHashHistory() : undefined
+
 // Create a new router instance
 const router = createRouter({
   routeTree,
+  history,
   context: { queryClient },
   defaultPreload: 'intent',
   defaultPreloadStaleTime: 0,

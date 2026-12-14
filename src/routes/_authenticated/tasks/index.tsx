@@ -14,6 +14,7 @@ const taskSearchSchema = z.object({
     .array(z.enum(priorities.map((priority) => priority.value)))
     .optional()
     .catch([]),
+  bucket: z.array(z.string()).optional().catch([]),
   filter: z.string().optional().catch(''),
 })
 

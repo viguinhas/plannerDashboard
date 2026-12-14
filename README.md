@@ -1,131 +1,119 @@
-# Shadcn Admin Dashboard
+# Painel Interno do Microsoft Planner — SEB
 
-Admin Dashboard UI crafted with Shadcn and Vite. Built with responsiveness and accessibility in mind.
+Painel operacional adaptado a partir do [satnaing/shadcn-admin](https://github.com/satnaing/shadcn-admin) (licença MIT preservada em [LICENSE](./LICENSE)) para acompanhamento de demandas, agenda de vencimentos, conclusão de cards via Power Automate e histórico de SLA do Microsoft Planner da SEB.
 
-![alt text](public/images/shadcn-admin.png)
+## Funcionalidades principais
 
-I've been creating dashboard UIs at work and for my personal projects. I always wanted to make a reusable collection of dashboard UI for future projects; and here it is now. While I've created a few custom components, some of the code is directly adapted from ShadcnUI examples.
+- **Demandas (`/tasks`)**:
+  - Faixa de dias no topo com **Hoje** selecionado por padrão, exibindo a contagem de tarefas abertas que vencem em cada data.
+  - Indicadores rápidos clicáveis para **Vencem hoje**, **Atrasadas**, **Em andamento** e **Concluídas**, com acesso permanente às atrasadas mesmo quando outro dia está selecionado.
+  - Tabela com busca, filtros por progresso, prioridade e coluna do Planner, paginação, exibição de **"Sem prazo"** e tratamento seguro de datas UTC do Planner (evitando deslocamento de `T00:00:00Z` para o dia anterior em fusos negativos).
+  - Ação dedicada **Concluir** por linha (separada da caixa de seleção da tabela): desabilita o botão durante a requisição, atualiza a tela somente após confirmação do Planner e exibe erro claro se falhar.
+- **Histórico & SLA (`/`)**:
+  - Gráfico de conclusões por dia usando `completedDateTime`.
+  - Percentual concluído no prazo calculado entre as demandas concluídas que possuem prazo registrado no card.
+  - Evolução e consulta de retratos diários do board gravados no SharePoint por fluxo agendado.
+- **Modo Demonstração e Integração (`/settings`)**:
+  - Roda imediatamente em **Modo Demonstração** (identificado na tela) quando a conexão corporativa ainda não está configurada.
 
-> This is not a starter project (template) though. I'll probably make one in the future.
+---
 
-## Features
+## Como rodar localmente
 
-- Light/dark mode
-- Responsive
-- Accessible
-- With built-in Sidebar component
-- Global search command
-- 10+ pages
-- Extra custom components
-- RTL support
-
-<details>
-<summary>Customized Components (click to expand)</summary>
-
-This project uses Shadcn UI components, but some have been slightly modified for better RTL (Right-to-Left) support and other improvements. These customized components differ from the original Shadcn UI versions.
-
-If you want to update components using the Shadcn CLI (e.g., `npx shadcn@latest add <component>`), it's generally safe for non-customized components. For the listed customized ones, you may need to manually merge changes to preserve the project's modifications and avoid overwriting RTL support or other updates.
-
-> If you don't require RTL support, you can safely update the 'RTL Updated Components' via the Shadcn CLI, as these changes are primarily for RTL compatibility. The 'Modified Components' may have other customizations to consider.
-
-### Modified Components
-
-- scroll-area
-- sonner
-- separator
-
-### RTL Updated Components
-
-- alert-dialog
-- calendar
-- command
-- dialog
-- dropdown-menu
-- select
-- table
-- sheet
-- sidebar
-- switch
-
-**Notes:**
-
-- **Modified Components**: These have general updates, potentially including RTL adjustments.
-- **RTL Updated Components**: These have specific changes for RTL language support (e.g., layout, positioning).
-- For implementation details, check the source files in `src/components/ui/`.
-- All other Shadcn UI components in the project are standard and can be safely updated via the CLI.
-
-</details>
-
-## Tech Stack
-
-**UI:** [ShadcnUI](https://ui.shadcn.com) (TailwindCSS + RadixUI)
-
-**Build Tool:** [Vite](https://vitejs.dev/)
-
-**Routing:** [TanStack Router](https://tanstack.com/router/latest)
-
-**Type Checking:** [TypeScript](https://www.typescriptlang.org/)
-
-**Linting/Formatting:** [ESLint](https://eslint.org/) & [Prettier](https://prettier.io/)
-
-**Icons:** [Lucide Icons](https://lucide.dev/icons/), [Tabler Icons](https://tabler.io/icons) (Brand icons only)
-
-## Run Locally
-
-Clone the project
+Requisitos: **Node.js 20+** e `npm` (ou `pnpm`).
 
 ```bash
-  git clone https://github.com/satnaing/shadcn-admin.git
+# 1. Instalar dependências
+npm install
+
+# 2. (Opcional) Copiar variáveis de ambiente
+cp .env.example .env.local
+
+# 3. Iniciar servidor de desenvolvimento
+npm run dev
 ```
 
-Go to the project directory
+Abra `http://localhost:5173/tasks` (ou `http://localhost:5173/`).
+
+---
+
+## Como gerar e publicar o build
 
 ```bash
-  cd shadcn-admin
+# Validar lint, tipos TypeScript e gerar bundle de produção em dist/
+npm run lint
+npm run build
+
+# Pré-visualizar o build localmente
+npm run preview
 ```
 
-Install dependencies (pnpm 10 or newer)
+### Publicação (GitHub Pages ou servidor estático interno)
+- O `vite.config.ts` usa `base: process.env.VITE_BASE_PATH || './'` e o roteador usa `createHashHistory()` no build de produção, evitando erro 404 ao recarregar rotas como `#/tasks` ou `#/settings`.
+- Para publicar em um subcaminho específico (ex.: `/plannerDashboard/`), rode:
+  ```bash
+  VITE_BASE_PATH=/plannerDashboard/ npm run build
+  ```
+- Publique o conteúdo da pasta `dist/` na hospedagem interna (ou GitHub Pages privado/interno).
+
+---
+
+## Parâmetros para ligar ao ambiente corporativo (SEB)
+
+Por segurança, **o `Plan Id`, credenciais e URLs de gatilho HTTP com segredo (`?sig=`) devem ficar no servidor / API interna** (ou no fluxo autenticado), nunca expostos no bundle público do navegador.
+
+### 1. Autenticação (Microsoft Entra ID)
+Configure um App Registration corporativo para substituir o login demonstrativo na integração real:
+- `VITE_ENTRA_TENANT_ID`: Tenant ID da SEB
+- `VITE_ENTRA_CLIENT_ID`: Client ID (SPA)
+- `VITE_ENTRA_API_SCOPE`: Escopo da API interna intermediária (ex.: `api://<client-id>/planner.access`)
+- `VITE_API_BASE_URL`: URL base da API interna autenticada
+
+### 2. Contratos esperados nos fluxos do Power Automate
+
+1. **Leitura (`GET /tasks` ou fluxo HTTP de leitura)**
+   - Executa `List tasks` (com o `Plan Id` autorizado) e `List buckets` (para nomes das colunas).
+   - Retorna tarefas **abertas e concluídas** em JSON:
+     ```json
+     {
+       "tasks": [
+         {
+           "id": "task-id",
+           "title": "[TESTE TÉCNICO] Check do dashboard",
+           "bucketId": "bucket-id",
+           "percentComplete": 0,
+           "priority": 3,
+           "dueDateTime": "2026-12-15T00:00:00Z",
+           "completedDateTime": null,
+           "assignees": ["Nome do Responsável"]
+         }
+       ],
+       "buckets": [{ "id": "bucket-id", "name": "Nome da Coluna" }]
+     }
+     ```
+2. **Conclusão (`POST /tasks/:taskId/complete` ou fluxo HTTP de conclusão)**
+   - Recebe `{ "taskId": "..." }`, busca o card, valida que pertence ao `Plan Id` autorizado e executa `Update a task` com `Progress = Completed` (`percentComplete = 100`).
+   - Se o card já estiver em `100%`, devolve o estado atual de forma idempotente:
+     ```json
+     {
+       "taskId": "task-id",
+       "status": "completed",
+       "percentComplete": 100,
+       "completedDateTime": "2026-12-11T19:55:00Z"
+     }
+     ```
+   - Para testes reais de escrita, utilize **somente** um card técnico autorizado (ex.: `[TESTE TÉCNICO] Check do dashboard`).
+3. **Coleta diária de histórico (`GET /history`)**
+   - Fluxo agendado (Recurrence) que lê o board 1x por dia e grava o resumo diário (`date`, `total`, `open`, `inProgress`, `completed`, `overdue`, `completedOnTime`, `completedLate`) em lista ou biblioteca do SharePoint.
+
+---
+
+## Testes automatizados
 
 ```bash
-  pnpm install
+npm test
 ```
 
-Start the server
+## Licença
 
-```bash
-  pnpm run dev
-```
-
-## Sponsoring this project ❤️
-
-If you find this project helpful or use this in your own work, consider [sponsoring me](https://github.com/sponsors/satnaing) to support development and maintenance. You can [buy me a coffee](https://buymeacoffee.com/satnaing) as well. Don’t worry, every penny helps. Thank you! 🙏
-
-For questions or sponsorship inquiries, feel free to reach out at [satnaingdev@gmail.com](mailto:satnaingdev@gmail.com).
-
-### Current Sponsors
-
-<table>
-  <tr>
-    <td align="center" width="140">
-      <a href="https://www.shadcnblocks.com/admin-dashboard">
-        <picture>
-          <source media="(prefers-color-scheme: dark)" srcset=".github/assets/sponsors/shadcnblocks-white.svg">
-          <img src=".github/assets/sponsors/shadcnblocks.svg" alt="" height="64">
-        </picture>
-        <br>
-        <b>Shadcnblocks</b>
-      </a>
-    </td>
-    <td align="center" width="140">
-      <a href="mailto:satnaingdev@gmail.com?subject=shadcn-admin%20sponsorship">Your logo here</a>
-    </td>
-  </tr>
-</table>
-
-## Author
-
-Crafted with 🤍 by [@satnaing](https://github.com/satnaing)
-
-## License
-
-Licensed under the [MIT License](https://choosealicense.com/licenses/mit/)
+MIT — consulte [LICENSE](./LICENSE).

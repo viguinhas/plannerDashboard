@@ -1,3 +1,20 @@
+import { useMemo } from 'react'
+import { Link } from '@tanstack/react-router'
+import {
+  AlertTriangle,
+  CalendarClock,
+  CheckCircle2,
+  Clock,
+  Info,
+  ListTodo,
+  RefreshCw,
+  Target,
+  Workflow,
+} from 'lucide-react'
+import { usePlannerBoard, usePlannerHistory } from '@/hooks/use-planner-data'
+import { useAutomateConfigStore } from '@/stores/automate-config-store'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
   Card,
@@ -10,209 +27,257 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ConfigDrawer } from '@/components/config-drawer'
 import { Header } from '@/components/layout/header'
 import { Main } from '@/components/layout/main'
-import { TopNav } from '@/components/layout/top-nav'
-import { ProfileDropdown } from '@/components/profile-dropdown'
 import { Search } from '@/components/search'
 import { ThemeSwitch } from '@/components/theme-switch'
-import { Analytics } from './components/analytics'
-import { Overview } from './components/overview'
-import { RecentSales } from './components/recent-sales'
+import { calculateSlaMetrics } from '@/features/tasks/data/data'
+import { BucketSlaChart } from './components/bucket-sla-chart'
+import { CompletionsByDayChart } from './components/completions-by-day-chart'
+import { HistoryTrendChart } from './components/history-trend-chart'
+import { RecentDeliveries } from './components/recent-deliveries'
+import { SnapshotInspector } from './components/snapshot-inspector'
 
 export function Dashboard() {
+  const boardName = useAutomateConfigStore((s) => s.boardName)
+  const { data: boardData, isFetching, refetch } = usePlannerBoard()
+  const tasks = useMemo(() => boardData?.tasks ?? [], [boardData?.tasks])
+  const { data: historyData } = usePlannerHistory(tasks)
+
+  const metrics = useMemo(() => calculateSlaMetrics(tasks), [tasks])
+  const snapshots = historyData?.snapshots ?? []
+
+  const sourceLabel =
+    boardData?.source === 'api'
+      ? 'API Corporativa (Entra ID)'
+      : boardData?.source === 'automate'
+        ? 'Power Automate'
+        : 'Modo Demonstração'
+
   return (
     <>
-      {/* ===== Top Heading ===== */}
-      <Header>
-        <TopNav links={topNav} className='me-auto' />
-        <Search />
-        <ThemeSwitch />
-        <ConfigDrawer />
-        <ProfileDropdown />
+      <Header fixed>
+        <Search className='me-auto' />
+        <div className='flex items-center gap-2'>
+          <Link to='/settings'>
+            <Badge
+              variant={boardData?.source === 'demo' ? 'secondary' : 'default'}
+              className='cursor-pointer gap-1.5 py-1'
+            >
+              <Workflow className='size-3.5' />
+              {sourceLabel}
+            </Badge>
+          </Link>
+          <ThemeSwitch />
+          <ConfigDrawer />
+        </div>
       </Header>
 
-      {/* ===== Main ===== */}
-      <Main>
-        <div className='mb-2 flex items-center justify-between space-y-2'>
-          <h1 className='text-2xl font-bold tracking-tight'>Dashboard</h1>
-          <div className='flex items-center space-x-2'>
-            <Button>Download</Button>
+      <Main className='space-y-5'>
+        <div className='flex flex-wrap items-end justify-between gap-3'>
+          <div>
+            <h1 className='text-2xl font-bold tracking-tight'>
+              Histórico & SLA — {boardName}
+            </h1>
+            <p className='text-sm text-muted-foreground'>
+              Conclusões por dia (completedDateTime), percentual no prazo entre
+              demandas com vencimento e retratos diários no SharePoint.
+            </p>
+          </div>
+          <div className='flex items-center gap-2'>
+            <Button
+              variant='outline'
+              size='sm'
+              onClick={() => refetch()}
+              disabled={isFetching}
+              className='gap-1.5'
+            >
+              <RefreshCw
+                className={isFetching ? 'size-3.5 animate-spin' : 'size-3.5'}
+              />
+              Sincronizar
+            </Button>
+            <Button size='sm' asChild className='gap-1.5'>
+              <Link to='/tasks'>
+                <ListTodo className='size-3.5' />
+                Abrir Demandas
+              </Link>
+            </Button>
           </div>
         </div>
-        <Tabs
-          orientation='vertical'
-          defaultValue='overview'
-          className='space-y-4'
-        >
-          <div className='w-full overflow-x-auto pb-2'>
-            <TabsList>
-              <TabsTrigger value='overview'>Overview</TabsTrigger>
-              <TabsTrigger value='analytics'>Analytics</TabsTrigger>
-              <TabsTrigger value='reports' disabled>
-                Reports
-              </TabsTrigger>
-              <TabsTrigger value='notifications' disabled>
-                Notifications
-              </TabsTrigger>
-            </TabsList>
-          </div>
-          <TabsContent value='overview' className='space-y-4'>
-            <div className='grid gap-4 sm:grid-cols-2 lg:grid-cols-4'>
-              <Card>
-                <CardHeader className='flex flex-row items-center justify-between space-y-0 pb-2'>
-                  <CardTitle className='text-sm font-medium'>
-                    Total Revenue
-                  </CardTitle>
-                  <svg
-                    xmlns='http://www.w3.org/2000/svg'
-                    viewBox='0 0 24 24'
-                    fill='none'
-                    stroke='currentColor'
-                    strokeLinecap='round'
-                    strokeLinejoin='round'
-                    strokeWidth='2'
-                    className='h-4 w-4 text-muted-foreground'
-                  >
-                    <path d='M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6' />
-                  </svg>
-                </CardHeader>
-                <CardContent>
-                  <div className='text-2xl font-bold'>$45,231.89</div>
-                  <p className='text-xs text-muted-foreground'>
-                    +20.1% from last month
-                  </p>
-                </CardContent>
-              </Card>
-              <Card>
-                <CardHeader className='flex flex-row items-center justify-between space-y-0 pb-2'>
-                  <CardTitle className='text-sm font-medium'>
-                    Subscriptions
-                  </CardTitle>
-                  <svg
-                    xmlns='http://www.w3.org/2000/svg'
-                    viewBox='0 0 24 24'
-                    fill='none'
-                    stroke='currentColor'
-                    strokeLinecap='round'
-                    strokeLinejoin='round'
-                    strokeWidth='2'
-                    className='h-4 w-4 text-muted-foreground'
-                  >
-                    <path d='M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2' />
-                    <circle cx='9' cy='7' r='4' />
-                    <path d='M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75' />
-                  </svg>
-                </CardHeader>
-                <CardContent>
-                  <div className='text-2xl font-bold'>+2350</div>
-                  <p className='text-xs text-muted-foreground'>
-                    +180.1% from last month
-                  </p>
-                </CardContent>
-              </Card>
-              <Card>
-                <CardHeader className='flex flex-row items-center justify-between space-y-0 pb-2'>
-                  <CardTitle className='text-sm font-medium'>Sales</CardTitle>
-                  <svg
-                    xmlns='http://www.w3.org/2000/svg'
-                    viewBox='0 0 24 24'
-                    fill='none'
-                    stroke='currentColor'
-                    strokeLinecap='round'
-                    strokeLinejoin='round'
-                    strokeWidth='2'
-                    className='h-4 w-4 text-muted-foreground'
-                  >
-                    <rect width='20' height='14' x='2' y='5' rx='2' />
-                    <path d='M2 10h20' />
-                  </svg>
-                </CardHeader>
-                <CardContent>
-                  <div className='text-2xl font-bold'>+12,234</div>
-                  <p className='text-xs text-muted-foreground'>
-                    +19% from last month
-                  </p>
-                </CardContent>
-              </Card>
-              <Card>
-                <CardHeader className='flex flex-row items-center justify-between space-y-0 pb-2'>
-                  <CardTitle className='text-sm font-medium'>
-                    Active Now
-                  </CardTitle>
-                  <svg
-                    xmlns='http://www.w3.org/2000/svg'
-                    viewBox='0 0 24 24'
-                    fill='none'
-                    stroke='currentColor'
-                    strokeLinecap='round'
-                    strokeLinejoin='round'
-                    strokeWidth='2'
-                    className='h-4 w-4 text-muted-foreground'
-                  >
-                    <path d='M22 12h-4l-3 9L9 3l-3 9H2' />
-                  </svg>
-                </CardHeader>
-                <CardContent>
-                  <div className='text-2xl font-bold'>+573</div>
-                  <p className='text-xs text-muted-foreground'>
-                    +201 since last hour
-                  </p>
-                </CardContent>
-              </Card>
-            </div>
+
+        {boardData?.source === 'demo' && (
+          <Alert>
+            <Info className='size-4' />
+            <AlertTitle>Modo Demonstração ativo</AlertTitle>
+            <AlertDescription>
+              Métricas calculadas sobre dados simulados do Microsoft Planner.
+              Para ligar ao ambiente corporativo da SEB, configure a integração
+              em{' '}
+              <Link to='/settings' className='font-medium underline'>
+                Configurações → Integração
+              </Link>
+              .
+            </AlertDescription>
+          </Alert>
+        )}
+
+        <div className='grid gap-4 sm:grid-cols-2 lg:grid-cols-5'>
+          <Card>
+            <CardHeader className='flex flex-row items-center justify-between space-y-0 pb-2'>
+              <CardTitle className='text-sm font-medium'>
+                Concluídas no Prazo
+              </CardTitle>
+              <Target className='size-4 text-emerald-600 dark:text-emerald-400' />
+            </CardHeader>
+            <CardContent>
+              <div className='text-2xl font-bold'>
+                {metrics.slaRate !== null ? `${metrics.slaRate}%` : '—'}
+              </div>
+              <p className='text-xs text-muted-foreground'>
+                {metrics.completedOnTime} de {metrics.completedWithDueDate}{' '}
+                concluídas com prazo
+              </p>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className='flex flex-row items-center justify-between space-y-0 pb-2'>
+              <CardTitle className='text-sm font-medium'>Vencem hoje</CardTitle>
+              <CalendarClock className='size-4 text-primary' />
+            </CardHeader>
+            <CardContent>
+              <div className='text-2xl font-bold'>{metrics.dueToday}</div>
+              <p className='text-xs text-muted-foreground'>
+                Demandas abertas com prazo hoje
+              </p>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className='flex flex-row items-center justify-between space-y-0 pb-2'>
+              <CardTitle className='text-sm font-medium'>Atrasadas</CardTitle>
+              <AlertTriangle className='size-4 text-destructive' />
+            </CardHeader>
+            <CardContent>
+              <div className='text-2xl font-bold text-destructive'>
+                {metrics.overdue}
+              </div>
+              <p className='text-xs text-muted-foreground'>
+                Abertas com prazo anterior a hoje
+              </p>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className='flex flex-row items-center justify-between space-y-0 pb-2'>
+              <CardTitle className='text-sm font-medium'>
+                Em andamento
+              </CardTitle>
+              <Clock className='size-4 text-blue-600 dark:text-blue-400' />
+            </CardHeader>
+            <CardContent>
+              <div className='text-2xl font-bold'>{metrics.inProgress}</div>
+              <p className='text-xs text-muted-foreground'>
+                {metrics.notStarted} não iniciadas · {metrics.open} abertas
+              </p>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className='flex flex-row items-center justify-between space-y-0 pb-2'>
+              <CardTitle className='text-sm font-medium'>Concluídas</CardTitle>
+              <CheckCircle2 className='size-4 text-emerald-600 dark:text-emerald-400' />
+            </CardHeader>
+            <CardContent>
+              <div className='text-2xl font-bold'>{metrics.completed}</div>
+              <p className='text-xs text-muted-foreground'>
+                De {metrics.total} demandas no board
+              </p>
+            </CardContent>
+          </Card>
+        </div>
+
+        <Tabs defaultValue='completions' className='space-y-4'>
+          <TabsList>
+            <TabsTrigger value='completions'>
+              Conclusões & SLA
+            </TabsTrigger>
+            <TabsTrigger value='snapshots'>
+              Snapshots Diários SharePoint ({snapshots.length})
+            </TabsTrigger>
+          </TabsList>
+
+          <TabsContent value='completions' className='space-y-4'>
             <div className='grid grid-cols-1 gap-4 lg:grid-cols-7'>
               <Card className='col-span-1 lg:col-span-4'>
                 <CardHeader>
-                  <CardTitle>Overview</CardTitle>
+                  <CardTitle className='text-base'>
+                    Conclusões por dia (completedDateTime)
+                  </CardTitle>
+                  <CardDescription>
+                    Agrupamento diário das demandas concluídas separadas por
+                    cumprimento do prazo registrado no card
+                  </CardDescription>
                 </CardHeader>
                 <CardContent className='ps-2'>
-                  <Overview />
+                  <CompletionsByDayChart data={metrics.completionsByDay} />
                 </CardContent>
               </Card>
+
               <Card className='col-span-1 lg:col-span-3'>
                 <CardHeader>
-                  <CardTitle>Recent Sales</CardTitle>
+                  <CardTitle className='text-base'>
+                    Entregas Recentes & SLA
+                  </CardTitle>
                   <CardDescription>
-                    You made 265 sales this month.
+                    Comparação entre o prazo do card (UTC seguro) e
+                    completedDateTime
                   </CardDescription>
                 </CardHeader>
                 <CardContent>
-                  <RecentSales />
+                  <RecentDeliveries tasks={tasks} />
                 </CardContent>
               </Card>
             </div>
+
+            <Card>
+              <CardHeader>
+                <CardTitle className='text-base'>
+                  Desempenho por Coluna do Planner
+                </CardTitle>
+                <CardDescription>
+                  Volume de entregas no prazo, fora do prazo e demandas em
+                  aberto por coluna
+                </CardDescription>
+              </CardHeader>
+              <CardContent className='ps-2'>
+                <BucketSlaChart buckets={metrics.byBucket} />
+              </CardContent>
+            </Card>
           </TabsContent>
-          <TabsContent value='analytics' className='space-y-4'>
-            <Analytics />
+
+          <TabsContent value='snapshots' className='space-y-4'>
+            <Card>
+              <CardHeader>
+                <CardTitle className='text-base'>
+                  Evolução Histórica do Board (SharePoint)
+                </CardTitle>
+                <CardDescription>
+                  Série gerada pela coleta diária agendada no Power Automate
+                  para mostrar como o board estava em dias anteriores
+                </CardDescription>
+              </CardHeader>
+              <CardContent className='ps-2'>
+                <HistoryTrendChart snapshots={snapshots} />
+              </CardContent>
+            </Card>
+
+            <SnapshotInspector
+              snapshots={snapshots}
+              source={historyData?.source ?? 'demo'}
+            />
           </TabsContent>
         </Tabs>
       </Main>
     </>
   )
 }
-
-const topNav = [
-  {
-    title: 'Overview',
-    href: 'dashboard/overview',
-    isActive: true,
-    disabled: false,
-  },
-  {
-    title: 'Customers',
-    href: 'dashboard/customers',
-    isActive: false,
-    disabled: true,
-  },
-  {
-    title: 'Products',
-    href: 'dashboard/products',
-    isActive: false,
-    disabled: true,
-  },
-  {
-    title: 'Settings',
-    href: 'dashboard/settings',
-    isActive: false,
-    disabled: true,
-  },
-]

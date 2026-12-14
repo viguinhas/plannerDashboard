@@ -1,24 +1,37 @@
 import React, { useState } from 'react'
-import useDialogState from '@/hooks/use-dialog-state'
 import { type Task } from '../data/schema'
 
-type TasksDialogType = 'create' | 'update' | 'delete' | 'import'
-
 type TasksContextType = {
-  open: TasksDialogType | null
-  setOpen: (str: TasksDialogType | null) => void
-  currentRow: Task | null
-  setCurrentRow: React.Dispatch<React.SetStateAction<Task | null>>
+  selectedTask: Task | null
+  setSelectedTask: React.Dispatch<React.SetStateAction<Task | null>>
+  pendingTaskIds: Set<string>
+  onCompleteTask: (task: Task) => void
 }
 
 const TasksContext = React.createContext<TasksContextType | null>(null)
 
-export function TasksProvider({ children }: { children: React.ReactNode }) {
-  const [open, setOpen] = useDialogState<TasksDialogType>(null)
-  const [currentRow, setCurrentRow] = useState<Task | null>(null)
+interface TasksProviderProps {
+  children: React.ReactNode
+  pendingTaskIds: Set<string>
+  onCompleteTask: (task: Task) => void
+}
+
+export function TasksProvider({
+  children,
+  pendingTaskIds,
+  onCompleteTask,
+}: TasksProviderProps) {
+  const [selectedTask, setSelectedTask] = useState<Task | null>(null)
 
   return (
-    <TasksContext value={{ open, setOpen, currentRow, setCurrentRow }}>
+    <TasksContext
+      value={{
+        selectedTask,
+        setSelectedTask,
+        pendingTaskIds,
+        onCompleteTask,
+      }}
+    >
       {children}
     </TasksContext>
   )
@@ -29,7 +42,7 @@ export const useTasks = () => {
   const tasksContext = React.useContext(TasksContext)
 
   if (!tasksContext) {
-    throw new Error('useTasks has to be used within <TasksContext>')
+    throw new Error('useTasks has to be used within <TasksProvider>')
   }
 
   return tasksContext
